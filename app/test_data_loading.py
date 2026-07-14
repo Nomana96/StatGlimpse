@@ -1,4 +1,5 @@
 from data_processing import load_data, clean_data
+from data_validation import validate_data
 
 
 file_path = "data/sample_sales_data.csv"
@@ -11,5 +12,8 @@ if df is not None:
 
     cleaned_df = clean_data(df)
 
-    print("\nCleaned data:")
-    print(cleaned_df.head())
+    print("\nValidation Report:")
+    report = validate_data(cleaned_df)
+
+    for key, value in report.items():
+        print(f"{key}: {value}")
