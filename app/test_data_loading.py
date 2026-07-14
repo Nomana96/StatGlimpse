@@ -1,5 +1,6 @@
 from data_processing import load_data, clean_data
 from data_validation import validate_data
+from business_metrics import calculate_metrics
 
 
 file_path = "data/sample_sales_data.csv"
@@ -16,4 +17,10 @@ if df is not None:
     report = validate_data(cleaned_df)
 
     for key, value in report.items():
+        print(f"{key}: {value}")
+
+    print("\nBusiness Metrics:")
+    metrics = calculate_metrics(cleaned_df)
+
+    for key, value in metrics.items():
         print(f"{key}: {value}")
