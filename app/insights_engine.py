@@ -1,24 +1,33 @@
-def generate_insights(metrics):
+def generate_insights(statistics):
     """
-    Generate simple business insights from calculated metrics.
+    Generate general insights from statistical analysis.
+    Works with any dataset.
     """
 
     insights = []
 
+    # Number of analyzed columns
     insights.append(
-        f"Total revenue is ${metrics['total_sales']:.2f}."
+        f"The dataset contains {len(statistics)} numeric columns analyzed."
     )
 
-    insights.append(
-        f"The average transaction value is ${metrics['average_sale']:.2f}."
-    )
+    for column, values in statistics.items():
 
-    insights.append(
-        f"The best-performing product is {metrics['top_product']}."
-    )
+        mean = values["mean"]
+        minimum = values["minimum"]
+        maximum = values["maximum"]
+        std = values["standard_deviation"]
 
-    insights.append(
-        f"The strongest sales region is {metrics['top_region']}."
-    )
+        # Range observation
+        insights.append(
+            f"{column} ranges from {minimum:.2f} to {maximum:.2f} "
+            f"with an average of {mean:.2f}."
+        )
+
+        # Variability observation
+        if std > mean:
+            insights.append(
+                f"{column} shows high variation compared to its average."
+            )
 
     return insights
