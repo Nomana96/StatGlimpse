@@ -1,8 +1,8 @@
 from data_processing import load_data, clean_data
 from data_validation import validate_data
 from data_quality import assess_data_quality
-from business_metrics import calculate_statistics
-from chart_engine import generate_charts
+from statistics_engine import calculate_statistics
+from visualization_engine import generate_charts
 from insights_engine import generate_insights
 
 
