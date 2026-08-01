@@ -1,8 +1,8 @@
 from data_processing import load_data, clean_data
 from data_validation import validate_data
 from data_quality import assess_data_quality
-from business_metrics import calculate_metrics
-from chart_engine import sales_by_product_chart
+from app.statistics_engine import calculate_metrics
+from app.visualization_engine import sales_by_product_chart
 from insights_engine import generate_insights
 
 
