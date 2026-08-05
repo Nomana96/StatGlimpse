@@ -237,7 +237,28 @@ def _safe_ratio(a, b):
 
     return a / b
 
+def _is_numeric_like(series, threshold=0.85):
 
+    cleaned = (
+        series
+        .dropna()
+        .astype(str)
+        .str.replace(",", "")
+        .str.replace("$", "")
+        .replace("-", None)
+    )
+
+    converted = pd.to_numeric(
+        cleaned,
+        errors="coerce"
+    )
+
+    if len(cleaned) == 0:
+        return False
+
+    return (
+        converted.notna().sum() / len(cleaned)
+    ) >= threshold
 
 def _average_string_length(series):
 
@@ -577,22 +598,49 @@ def _classify_column(
     )
 
 
+    # --------------------------------------------------------
+    # Detect true numeric columns OR numeric-like text columns
+    #
+    # Handles cases like:
+    # "$1,200"
+    # "100"
+    # "384.07"
+    # "-"
+    #
+    # before deciding whether a column is a metric/category.
+    # --------------------------------------------------------
 
-    if pd.api.types.is_numeric_dtype(series):
+    if (
+        pd.api.types.is_numeric_dtype(series)
+        or _is_numeric_like(series)
+    ):
+
+        numeric_series = pd.to_numeric(
+            series
+            .astype(str)
+            .str.replace(",", "", regex=False)
+            .str.replace("$", "", regex=False)
+            .replace("-", None),
+            errors="coerce"
+        )
+
 
         return _classify_numeric_column(
-            series,
+            numeric_series,
             tokens,
             unique_ratio
         )
 
+
+    # --------------------------------------------------------
+    # Text classification
+    # --------------------------------------------------------
 
     return _classify_text_column(
         series,
         tokens,
         unique_ratio
     )
-
 
 
 

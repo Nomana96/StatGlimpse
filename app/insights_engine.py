@@ -38,7 +38,6 @@ def generate_insights(
     insights = []
 
 
-
     # ---------------------------------------------------
     # Analysis Context
     # ---------------------------------------------------
@@ -76,7 +75,6 @@ def generate_insights(
     highest_std = 0
 
 
-
     for column, values in numeric_metrics.items():
 
         average = values.get("average")
@@ -96,13 +94,11 @@ def generate_insights(
             continue
 
 
-
         readable_column = (
             column
             .replace("_", " ")
             .title()
         )
-
 
 
         insights.append(
@@ -111,7 +107,6 @@ def generate_insights(
             f"{safe_format_number(minimum)} to "
             f"{safe_format_number(maximum)}."
         )
-
 
 
         if (
@@ -154,15 +149,23 @@ def generate_insights(
     }
 
 
-
     category_insights = []
-
+     # Prioritize business-important metrics
+    metric_priority = {
+        "totalcharges": 1,
+        "monthlycharges": 1,
+        "revenue": 1,
+        "sales": 1,
+        "profit": 1,
+        "amount": 1,
+        "tenure": 2,
+        "quantity": 2
+    }
 
 
     for category, metrics in breakdown.items():
 
         for metric, results in metrics.items():
-
 
             highest = results.get(
                 "highest_category"
@@ -173,7 +176,6 @@ def generate_insights(
                 "average_by_category",
                 []
             )
-
 
 
             if (
@@ -189,10 +191,66 @@ def generate_insights(
             ).strip()
 
 
-
             highest_average = highest.get(
                 "average"
             )
+
+
+
+            # ---------------------------------------------------
+            # Ignore weak comparisons
+            # ---------------------------------------------------
+
+            valid_groups = [
+                item
+                for item in average_values
+                if item.get("average") is not None
+            ]
+
+
+            if len(valid_groups) > 1:
+
+
+                group_sizes = [
+                    item.get("count")
+                    for item in valid_groups
+                    if item.get("count") is not None
+                ]
+
+
+                if (
+                    group_sizes
+                    and min(group_sizes) < 50
+                ):
+                    continue
+
+
+
+                max_average = max(
+                    item.get("average")
+                    for item in valid_groups
+                )
+
+
+                min_average = min(
+                    item.get("average")
+                    for item in valid_groups
+                )
+
+
+                if max_average != 0:
+
+                    difference_percent = (
+                        (max_average - min_average)
+                        / abs(max_average)
+                    ) * 100
+
+
+
+                    # Ignore tiny differences
+
+                    if difference_percent < 5:
+                        continue
 
 
 
@@ -202,48 +260,89 @@ def generate_insights(
                 and highest_average is not None
             ):
 
-
-                category_insights.append(
-
-                    f"{category_value} has the highest average "
-                    f"{metric.replace('_',' ')} among "
-                    f"{category.replace('_',' ')} groups "
-                    f"({safe_format_number(highest_average)})."
-
-                )
-
-
-
-    # Add only strongest category findings
-
-    used_categories = set()
-
-
-    for insight in category_insights:
-
-        category_name = insight.split(
-            " has "
-        )[0]
-
-
-        if category_name in used_categories:
-            continue
+               category_insights.append(
+    {
+        "text": (
+            f"{category_value} has the highest average "
+            f"{metric.replace('_',' ')} among "
+            f"{category.replace('_',' ')} groups "
+            f"({safe_format_number(highest_average)})."
+        ),
+        "priority": metric_priority.get(
+            metric.lower(),
+            3
+        )
+    }
+)
 
 
 
-        insights.append(
-            insight
+    # ---------------------------------------------------
+# Add only strongest category findings
+# Prioritize business-important metrics
+# Avoid repeating same dimension
+# ---------------------------------------------------
+
+    category_insights = sorted(
+        category_insights,
+        key=lambda x: x["priority"]
+)
+
+
+    used_dimensions = set()
+    used_metrics = set()
+
+
+    for item in category_insights:
+
+      insight = item["text"]
+
+
+      if " among " in insight and " groups" in insight:
+
+        dimension_name = (
+            insight.split(" among ")[1]
+            .split(" groups")[0]
+            .strip()
         )
 
+      else:
 
-        used_categories.add(
-            category_name
-        )
+        dimension_name = insight
 
 
-        if len(insights) >= 8:
-            break
 
+      metric_name = (
+       insight.split(" average ")[1]
+        .split(" among")[0]
+        .strip()
+      )
+
+
+      if (
+    dimension_name in used_dimensions
+    or metric_name in used_metrics
+):
+       continue
+
+
+
+      insights.append(
+        insight
+    )
+
+
+      used_dimensions.add(
+        dimension_name
+    )
+      
+      used_metrics.add(
+          metric_name
+    )
+
+
+      if len(insights) >= 8:
+        break
 
 
     return insights[:8]

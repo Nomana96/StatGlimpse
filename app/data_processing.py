@@ -26,6 +26,7 @@ def clean_data(df):
     3. Trim whitespace from text columns
     4. Convert numeric values stored as text
     5. Detect and convert date columns
+    6. Track numeric conversions for data quality reporting
     """
 
     print("Starting data cleaning...")
@@ -50,10 +51,15 @@ def clean_data(df):
 
     for column in text_columns:
 
-        # Convert to string only where values exist
         df[column] = df[column].apply(
             lambda x: x.strip() if isinstance(x, str) else x
         )
+
+    # ---------------------------------------------------
+    # Track numeric conversions
+    # ---------------------------------------------------
+
+    conversion_report = []
 
     # ---------------------------------------------------
     # Convert numbers stored as text
@@ -69,6 +75,24 @@ def clean_data(df):
             .str.replace(",", "", regex=False)
             .str.replace("$", "", regex=False)
             .str.strip()
+            .replace(
+                [
+                    "",
+                    " ",
+                    "-",
+                    "--",
+                    "---",
+                    "N/A",
+                    "n/a",
+                    "NA",
+                    "na",
+                    "NULL",
+                    "null",
+                    "None",
+                    "none"
+                ],
+                pd.NA
+            )
         )
 
         converted = pd.to_numeric(
@@ -76,16 +100,58 @@ def clean_data(df):
             errors="coerce"
         )
 
-        # Only convert if almost every non-missing value
-        # successfully became numeric.
         original_non_null = df[column].notna().sum()
         converted_non_null = converted.notna().sum()
+
+        failed_conversions = (
+            df[column].notna()
+            &
+            converted.isna()
+        ).sum()
 
         if (
             original_non_null > 0
             and converted_non_null / original_non_null >= 0.90
         ):
+
             df[column] = converted
+
+            conversion_report.append(
+                {
+                    "column": column,
+                    "converted_to_numeric": True,
+                    "failed_conversions": int(failed_conversions)
+                }
+            )
+
+    # ---------------------------------------------------
+    # Remove columns that are exact duplicates
+    # Example:
+    # Benefit per order == Order Profit Per Order
+    # ---------------------------------------------------
+
+    duplicate_columns = []
+
+    for i, col1 in enumerate(df.columns):
+
+        for col2 in df.columns[i + 1:]:
+
+            try:
+
+                if df[col1].equals(df[col2]):
+
+                    duplicate_columns.append(col2)
+
+            except Exception:
+                pass
+
+    if duplicate_columns:
+
+        df = df.drop(columns=duplicate_columns)
+
+        print(
+            f"Removed duplicate columns: {duplicate_columns}"
+        )
 
     # ---------------------------------------------------
     # Detect date columns
@@ -107,7 +173,14 @@ def clean_data(df):
             original_non_null > 0
             and converted_non_null / original_non_null >= 0.90
         ):
+
             df[column] = converted
+
+    # ---------------------------------------------------
+    # Store cleaning metadata
+    # ---------------------------------------------------
+
+    df.attrs["conversion_report"] = conversion_report
 
     # ---------------------------------------------------
     # Cleaning summary
@@ -119,5 +192,10 @@ def clean_data(df):
     print("\nDetected data types:")
 
     print(df.dtypes)
+
+    if conversion_report:
+        print("\nNumeric conversion report:")
+        for item in conversion_report:
+            print(item)
 
     return df

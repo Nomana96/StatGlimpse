@@ -34,7 +34,10 @@ from __future__ import annotations
 
 
 import re
+
 from typing import Any, Dict, List, Optional
+
+import pandas as pd
 
 
 from data_profiler import ProfileType
@@ -74,6 +77,9 @@ class RecommendationType:
     TEXT_ANALYSIS = (
         "text_analysis_opportunity"
     )
+    TARGET_LEAKAGE = (
+        "possible_target_leakage"
+    )
 
 
 
@@ -108,8 +114,9 @@ _DEFAULT_PRIORITY = {
         "medium",
 
     RecommendationType.CATEGORY_CARDINALITY:
-        "low"
-
+        "low",
+    RecommendationType.TARGET_LEAKAGE:
+        "high"
 }
 
 
@@ -120,8 +127,9 @@ MANY_CATEGORIES_THRESHOLD = 8
 
 MISSING_VALUE_THRESHOLD = 20
 
-MAX_RECOMMENDATIONS = 8
+LEAKAGE_SIMILARITY_THRESHOLD = 0.95
 
+MAX_RECOMMENDATIONS = 8
 
 
 # ------------------------------------------------------------
@@ -323,6 +331,8 @@ def _already_covered(
 
 
     return False
+
+
 # ------------------------------------------------------------
 # Rule 1
 # Category vs Numeric Metric
@@ -347,26 +357,22 @@ def _recommend_category_metric_analysis(
 
     for category, metrics in breakdown.items():
 
+     if _is_low_value_category(category):
+        continue
 
-       if _is_low_value_category(category):
-
-         continue
-
-
-       if category.lower() in [
-           "churn",
-           "target",
-           "outcome",
-           "label",
-           "flag",
-            "result"
-          ]:
-
+     if category.lower() in [
+        "churn",
+        "target",
+        "outcome",
+        "label",
+        "flag",
+        "result"
+    ]:
         continue
 
 
 
-        for metric, result in metrics.items():
+    for metric, result in metrics.items():
 
 
             average_values = result.get(
@@ -981,7 +987,7 @@ def _group_recommendations(
         grouped.values()
     )
 
-def _is_low_value_category(column_name: str):
+def _is_low_value_category(column_name: str) -> bool:
     """
     Removes categories that usually do not provide business value.
     """
@@ -1006,7 +1012,54 @@ def _is_low_value_category(column_name: str):
         for pattern in ignored_patterns
     )
 
+def _recommend_target_leakage(
+    outcome_result
+):
 
+    recommendations = []
+
+
+    if not outcome_result:
+        return recommendations
+
+
+    outcome_column = outcome_result.get(
+        "outcome_column"
+    )
+
+
+    leakage_columns = outcome_result.get(
+        "potential_leakage_columns",
+        []
+    )
+
+
+    for column in leakage_columns:
+
+        recommendations.append(
+
+            _make_recommendation(
+
+                "Review possible target leakage before modeling.",
+
+                (
+                    f"{column} may directly encode "
+                    f"{outcome_column} and should be reviewed."
+                ),
+
+                RecommendationType.TARGET_LEAKAGE,
+
+                [
+                    column,
+                    outcome_column
+                ]
+
+            )
+
+        )
+
+
+    return recommendations
 
 # ------------------------------------------------------------
 # Public Function
@@ -1035,6 +1088,13 @@ def generate_recommendations(
 
 
     recommendations = []
+    recommendations.extend(
+
+    _recommend_target_leakage(
+        outcome_result
+    )
+
+)
 
 
 
@@ -1225,164 +1285,23 @@ def generate_recommendations(
 
     priority_types = [
 
-        RecommendationType.OUTCOME_RELATIONSHIP,
+    RecommendationType.TARGET_LEAKAGE,
 
-        RecommendationType.CATEGORY_METRIC,
+    RecommendationType.OUTCOME_RELATIONSHIP,
 
-        RecommendationType.DATA_QUALITY,
+    RecommendationType.CATEGORY_METRIC,
 
-        RecommendationType.HIGH_VARIATION,
+    RecommendationType.DATA_QUALITY,
 
-        RecommendationType.TIME_TREND,
+    RecommendationType.HIGH_VARIATION,
 
-        RecommendationType.TEXT_ANALYSIS,
+    RecommendationType.TIME_TREND,
 
-        RecommendationType.CATEGORY_CARDINALITY
+    RecommendationType.TEXT_ANALYSIS,
 
-    ]
+    RecommendationType.CATEGORY_CARDINALITY
 
-
-
-    for rec_type in priority_types:
-
-
-        for rec in filtered:
-
-
-            if (
-
-                rec["type"] == rec_type
-
-                and rec not in ordered
-
-            ):
-
-                ordered.append(
-                    rec
-                )
-
-
-
-    return ordered[:MAX_RECOMMENDATIONS]
-
-
-
-
-    # --------------------------------------------------------
-    # Remove duplicates
-    # --------------------------------------------------------
-
-
-    insight_texts = _extract_insight_texts(
-        insights
-    )
-
-
-    filtered = []
-
-    seen = set()
-
-
-
-    for rec in recommendations:
-
-
-        key = (
-
-            rec["recommendation"],
-
-            tuple(
-                rec["related_columns"]
-            )
-
-        )
-
-
-        if key in seen:
-
-            continue
-
-
-
-        seen.add(key)
-
-
-
-        if not _already_covered(
-
-            rec["related_columns"],
-
-            insight_texts
-
-        ):
-
-            filtered.append(
-                rec
-            )
-
-
-
-
-    # --------------------------------------------------------
-    # Group repetitive recommendations
-    # --------------------------------------------------------
-
-
-    filtered = _group_recommendations(
-        filtered
-    )
-
-
-
-
-    # --------------------------------------------------------
-    # Prioritize recommendations
-    # --------------------------------------------------------
-
-
-    filtered.sort(
-
-        key=lambda x:
-
-        _PRIORITY_RANK.get(
-
-            x["priority"],
-
-            99
-
-        )
-
-    )
-
-
-
-
-    # --------------------------------------------------------
-    # Better ordering
-    # --------------------------------------------------------
-
-
-    ordered = []
-
-
-
-    priority_types = [
-
-        RecommendationType.OUTCOME_RELATIONSHIP,
-
-        RecommendationType.CATEGORY_METRIC,
-
-        RecommendationType.DATA_QUALITY,
-
-        RecommendationType.HIGH_VARIATION,
-
-        RecommendationType.TIME_TREND,
-
-        RecommendationType.TEXT_ANALYSIS,
-
-        RecommendationType.CATEGORY_CARDINALITY
-
-    ]
+]
 
 
 

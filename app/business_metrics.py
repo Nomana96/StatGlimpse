@@ -160,22 +160,34 @@ def _category_metric_crosstab(
 
     return {
         "average_by_category": [
-            {"category": _to_native(cat), "average": _round(val)}
-            for cat, val in average_by_category.items()
-        ],
-        "total_by_category": [
-            {"category": _to_native(cat), "total": _round(val)}
-            for cat, val in total_by_category.items()
-        ],
-        "highest_category": {
-            "category": _to_native(highest_idx),
-            "average": _round(average_by_category.iloc[0]),
-        },
-        "lowest_category": {
-            "category": _to_native(lowest_idx),
-            "average": _round(average_by_category.iloc[-1]),
-        },
-        "top_10_by_total": [
+        {
+            "category": _to_native(cat),
+            "average": _round(val),
+            "count": int(grouped.get_group(cat).count())
+        }
+        for cat, val in average_by_category.items()
+    ],
+
+       "total_by_category": [
+        {
+            "category": _to_native(cat),
+            "total": _round(val)
+        }
+        for cat, val in total_by_category.items()
+    ],
+
+      "highest_category": {
+        "category": _to_native(highest_idx),
+        "average": _round(average_by_category.iloc[0]),
+        "count": int(grouped.get_group(highest_idx).count())
+    },
+
+      "lowest_category": {
+        "category": _to_native(lowest_idx),
+        "average": _round(average_by_category.iloc[-1]),
+        "count": int(grouped.get_group(lowest_idx).count())
+    },
+      "top_10_by_total": [
             {"category": _to_native(cat), "total": _round(val)}
             for cat, val in total_by_category.head(top_n_total).items()
         ],

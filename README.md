@@ -1,66 +1,132 @@
-# FirstInsight
+# FirstInsight – AI Business Intelligence Platform (Version 1)
 
-**Automated data exploration and insight generation from CSV datasets.**
+**Automated business intelligence and first-pass analysis for structured CSV datasets.**
 
-FirstInsight is a data exploration application that helps users quickly understand any CSV dataset without writing code. Upload a dataset and receive automated data quality reports, descriptive statistics, visualizations, business insights, outcome analysis (when applicable), and actionable recommendations within seconds.
+FirstInsight helps users understand a new dataset within minutes by automatically generating an initial business and statistical analysis.
 
----
+It provides the **first layer of understanding** before deeper exploration, dashboard development, machine learning, or advanced analytics.
 
-## Overview
+Simply upload a CSV file and FirstInsight automatically profiles the dataset, evaluates data quality, generates descriptive statistics, creates visualizations, discovers business insights, performs outcome analysis (when applicable), and exports a structured report.
 
-Understanding a new dataset can be time-consuming. FirstInsight automates the first stage of exploratory data analysis by providing a structured summary of the data, highlighting important patterns, identifying quality issues, and generating meaningful business insights.
-
-The application is designed to work with **different types of CSV datasets** without requiring dataset-specific configuration.
+> **Version 1 (MVP)** focuses on automated analytics using a modular, rule-based intelligence engine. AI-powered capabilities such as natural language interaction and AI-generated recommendations are planned for future releases.
 
 ---
 
-## Features
+# Overview
 
-### Data Profiling
+Understanding an unfamiliar dataset often requires significant manual effort before meaningful analysis can begin.
+
+FirstInsight automates this initial exploration process by:
+
+- Understanding dataset structure
+- Detecting data quality issues
+- Summarizing statistical properties
+- Identifying business patterns
+- Highlighting possible outcome relationships
+- Suggesting recommended next analysis steps
+
+The platform is built with a modular architecture where each analysis component can evolve independently as new capabilities are added.
+
+---
+
+# Why "FirstInsight"?
+
+The purpose of FirstInsight is not to replace detailed data analysis.
+
+Instead, it generates the **first insights** that help users quickly understand an unfamiliar dataset and identify where deeper investigation should begin.
+
+---
+
+# Features
+
+## Automated Dataset Profiling
+
 - Automatic dataset overview
-- Row and column counts
+- Row and column analysis
+- Semantic column classification
+- Numeric, categorical, binary, text, and date detection
+- Dataset structure summary
+
+---
+
+## Data Quality Assessment
+
 - Missing value analysis
 - Duplicate detection
+- Missingness severity detection
 - Data quality scoring
-- Automatic semantic column classification
-
-### Executive Summary
-- Dataset characteristics
-- Business insights
-- Outcome analysis (when an outcome variable is detected)
-- Actionable recommendations
-
-### Data Quality
-- Missing values
-- Duplicate rows
-- Data quality metrics
-- Overall quality score
-
-### Statistical Analysis
-- Descriptive statistics
-- Distribution summaries
-- Numeric variable analysis
-- Category summaries
-
-### Automatic Visualizations
-- Numeric distributions
-- Category comparisons
-- Time trend analysis
-- Correlation heatmaps
-
-### Export
-- Download analysis results
-- Export generated reports
+- Validation checks
+- Quality summary generation
 
 ---
 
-## Current Workflow
+## Statistical Analysis
+
+- Descriptive statistics
+- Numeric summaries
+- Category summaries
+- Distribution analysis
+- Metric variability detection
+
+---
+
+## Business Intelligence Engine
+
+- Automatic business metric generation
+- Category comparisons
+- Metric-by-category analysis
+- Executive summary generation
+- Business insight discovery
+
+---
+
+## Outcome Analysis
+
+When a possible outcome variable (such as Churn, Attrition, Default, Survival, or Risk) is detected, FirstInsight analyzes:
+
+- Outcome relationships
+- Group-level differences
+- Numeric metric differences
+- Possible contributing factors
+
+The system includes rule-based safeguards to reduce obvious target leakage during outcome analysis.
+
+---
+
+## Interactive Visualizations
+
+Automatically generated visualizations include:
+
+- Numeric distributions
+- Category comparisons
+- Correlation heatmaps
+- Time-based analysis (when applicable)
+
+---
+
+## Report Export
+
+Generated reports include:
+
+- Dataset overview
+- Data quality summary
+- Statistical analysis
+- Business insights
+- Outcome analysis
+- Recommendations
+
+---
+
+# Analysis Pipeline
 
 ```text
 Upload CSV
       │
       ▼
 Load Dataset
+      │
+      ▼
+Data Cleaning
       │
       ▼
 Data Profiling
@@ -72,10 +138,10 @@ Data Quality Assessment
 Statistical Analysis
       │
       ▼
-Visualization Generation
+Business Metrics Engine
       │
       ▼
-Business Insights
+Insight Generation
       │
       ▼
 Outcome Analysis
@@ -84,12 +150,47 @@ Outcome Analysis
 Recommendations
       │
       ▼
-Export Results
+Report Export
 ```
 
 ---
 
-## Technologies Used
+# Dataset Compatibility
+
+FirstInsight is designed to provide useful first-pass insights for structured tabular datasets.
+
+While it automatically adapts to many different CSV formats, insight quality naturally depends on:
+
+- Dataset structure
+- Data quality
+- Column semantics
+- Business context
+
+The current version has been tested on datasets including:
+
+- Customer churn datasets
+- Retail/business transaction datasets
+- Supply chain datasets
+
+For example, testing with the **DataCo Supply Chain Dataset** (180,519 rows and 46 columns) helped validate:
+
+- Large dataset processing
+- Missing value detection
+- Outcome analysis
+- Visualization generation
+- Recommendation generation
+
+The dataset also helped identify areas for improvement, including:
+
+- More robust missing value scoring
+- Target leakage prevention
+- More reliable automated interpretation
+
+Expanding support across a wider variety of datasets and improving domain adaptability are ongoing areas of development.
+
+---
+
+# Technologies Used
 
 - Python
 - Pandas
@@ -99,7 +200,7 @@ Export Results
 
 ---
 
-## Project Structure
+# Project Structure
 
 ```text
 FirstInsight/
@@ -112,15 +213,15 @@ FirstInsight/
 │   ├── data_validation.py
 │   ├── export_utils.py
 │   ├── insights_engine.py
-│   ├── main.py
 │   ├── outcome_detector.py
 │   ├── outcome_insights.py
 │   ├── recommendation_engine.py
 │   ├── statistics_engine.py
-│   ├── streamlit_app.py
-│   ├── theme.py
-│   ├── ui_components.py
 │   ├── visualization_engine.py
+│   ├── streamlit_app.py
+│   ├── ui_components.py
+│   ├── theme.py
+│   ├── main.py
 │   └── test_data_loading.py
 │
 ├── data/
@@ -133,43 +234,65 @@ FirstInsight/
 
 ---
 
-## Screenshots
+# Project Status
 
-*(Screenshots of the Streamlit application will be added here.)*
+🚧 **Under Active Development**
 
----
+**Current Version:** v1.0 (MVP)
 
-## Project Status
+## Implemented
 
-This project is actively under development.
-
-The current version supports:
-
-- Generic CSV analysis
-- Automated data profiling
+- Automated dataset profiling
 - Data quality assessment
-- Statistical summaries
-- Automated visualizations
-- Business insight generation
+- Statistical analysis engine
+- Business metrics engine
+- Automatic insight generation
 - Outcome analysis
-- Recommendation generation
+- Target leakage safeguards
+- Interactive Streamlit dashboard
 - Report export
 
----
+## Planned Features
 
-## Planned Improvements
-
-- AI-generated dataset summaries
-- Natural language interaction with uploaded datasets
-- Interactive dashboards
-- PDF and HTML report generation
-- Additional visualization options
-- Predictive analytics and forecasting
+- AI-powered business recommendations
+- Natural language chat with datasets
+- LLM-generated executive summaries
+- Interactive AI assistant
+- Advanced visual analytics
+- Industry-specific insight generation
+- Predictive analytics modules
+- Forecasting and anomaly detection
+- PDF report generation
 - Cloud deployment
 
 ---
 
-## Getting Started
+# Screenshots
+![alt text](Screenshot_5-8-2026_145556_localhost.jpeg)
+### Executive Summary
+![alt text](Screenshot_5-8-2026_144052_localhost.jpeg)
+
+![alt text](Screenshot_5-8-2026_145631_localhost.jpeg)
+![alt text](Screenshot_5-8-2026_145649_localhost.jpeg)
+![alt text](Screenshot_5-8-2026_14571_localhost.jpeg)
+
+### Data Quality Assessment
+![alt text](Screenshot_5-8-2026_123358_localhost.jpeg)
+
+### Statistical Analysis
+![alt text](Screenshot_5-8-2026_123425_localhost.jpeg)
+
+### Automated Visualizations
+![alt text](Screenshot_5-8-2026_1512_localhost.jpeg)
+![alt text](Screenshot_5-8-2026_145230_localhost.jpeg)
+
+### Exportable Reports
+![alt text](Screenshot_5-8-2026_152929_.jpeg)
+
+
+---
+
+# Getting Started
 
 Clone the repository:
 
@@ -191,6 +314,6 @@ streamlit run app/streamlit_app.py
 
 ---
 
-## License
+# License
 
-This project is intended for educational and portfolio purposes.
+This project is intended for educational, research, and portfolio purposes.

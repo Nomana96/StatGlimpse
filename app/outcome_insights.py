@@ -65,9 +65,9 @@ RATE_DIFFERENCE_THRESHOLD = 0.15
 
 MEAN_DIFFERENCE_THRESHOLD = 0.20
 
-
-
 MAX_INSIGHTS = 15
+
+LEAKAGE_SIMILARITY_THRESHOLD = 0.95
 
 
 
@@ -123,8 +123,6 @@ def _make_insight(
 
 
 
-
-
 def _get_outcome_column(
     outcome_result: Dict[str, Any]
 ):
@@ -145,9 +143,6 @@ def _get_outcome_column(
     return outcome_result.get(
         "primary_outcome"
     )
-
-
-
 
 
 def _binary_rate(series):
@@ -198,7 +193,44 @@ def _binary_rate(series):
     )
 
 
+def _is_possible_target_leakage(
+    df,
+    feature_column,
+    outcome_column
+):
+    """
+    Detect variables that may directly encode the outcome.
+    """
 
+    try:
+
+        comparison = (
+            pd.crosstab(
+                df[feature_column],
+                df[outcome_column]
+            )
+        )
+
+        if comparison.empty:
+            return False
+
+
+        purity = (
+            comparison.max(axis=1)
+            /
+            comparison.sum(axis=1)
+        )
+
+
+        return (
+            purity.mean()
+            >= LEAKAGE_SIMILARITY_THRESHOLD
+        )
+
+
+    except Exception:
+
+        return False
 
 
 def _numeric_columns(profile):
@@ -277,6 +309,12 @@ def _analyze_category_relationships(
 
         if column == outcome_column:
             continue
+        if _is_possible_target_leakage(
+        df,
+        column,
+        outcome_column
+    ):
+          continue
 
 
         readable_column = column.replace(

@@ -214,7 +214,7 @@ missing_values = sum(
 # ---------------------------------------------------
 
 st.title(
-    "AI Business Intelligence Platform"
+    "FirstInsight"
 )
 
 
@@ -304,20 +304,6 @@ with tab1:
     )
 
 
-    # ---------------------------------------------------
-    # Dataset Characteristics
-    # ---------------------------------------------------
-
-    characteristics = []
-
-
-    characteristics.append(
-        f"The dataset contains "
-        f"{cleaned_df.shape[0]:,} records and "
-        f"{cleaned_df.shape[1]:,} attributes."
-    )
-
-
     numeric_count = profile["summary"].get(
         "numeric_metrics",
         0
@@ -330,9 +316,23 @@ with tab1:
     )
 
 
+    # ---------------------------------------------------
+    # Dataset Overview
+    # ---------------------------------------------------
+
+    dataset_overview = []
+
+
+    dataset_overview.append(
+        f"The dataset contains "
+        f"{cleaned_df.shape[0]:,} records and "
+        f"{cleaned_df.shape[1]:,} attributes."
+    )
+
+
     if numeric_count:
 
-        characteristics.append(
+        dataset_overview.append(
             f"{numeric_count} numeric variables were analyzed "
             "for statistical and business patterns."
         )
@@ -340,29 +340,70 @@ with tab1:
 
     if categorical_count:
 
-        characteristics.append(
+        dataset_overview.append(
             f"{categorical_count} categorical variables were reviewed "
             "for group-level comparisons."
         )
 
 
-    if missing_values > 0:
+    executive_summary(
+        "Dataset Overview",
+        dataset_overview
+    )
 
-        characteristics.append(
-            f"Data quality assessment identified "
-            f"{missing_values:,} missing values requiring review."
-        )
 
-    else:
 
-        characteristics.append(
-            "Data quality assessment found no missing values."
+    # ---------------------------------------------------
+    # Data Quality Overview
+    # ---------------------------------------------------
+
+    quality_overview = []
+
+
+    quality_overview.append(
+        f"Missing values detected: {missing_values:,}."
+    )
+
+
+    quality_overview.append(
+        f"Duplicate rows found: "
+        f"{validation_report['duplicate_rows']:,}."
+    )
+
+
+    quality_overview.append(
+        f"Data quality score: "
+        f"{quality_report['quality_score']}/100."
+    )
+
+
+    executive_summary(
+        "Data Quality Overview",
+        quality_overview
+    )
+
+
+
+    # ---------------------------------------------------
+    # Key Statistics
+    # ---------------------------------------------------
+
+    key_statistics = []
+
+
+    for column, values in list(statistics.items())[:5]:
+
+        key_statistics.append(
+            f"{column}: "
+            f"Average {values['mean']:,.2f}, "
+            f"Range {values['minimum']:,.2f} - "
+            f"{values['maximum']:,.2f}."
         )
 
 
     executive_summary(
-        "Dataset Characteristics",
-        characteristics
+        "Key Statistics",
+        key_statistics
     )
 
 
@@ -374,16 +415,10 @@ with tab1:
     business_findings = []
 
 
-    # Existing generated insights
-
     business_findings.extend(
         insights
     )
 
-
-    # ---------------------------------------------------
-    # Add useful category comparisons
-    # ---------------------------------------------------
 
     category_findings = []
 
@@ -430,11 +465,9 @@ with tab1:
                     )
 
 
-
     business_findings.extend(
         category_findings[:3]
     )
-
 
 
     executive_summary(
@@ -501,7 +534,6 @@ with tab1:
         recommendation_text.append(
             "No additional analysis recommendations were identified."
         )
-
 
 
     executive_summary(
@@ -728,7 +760,7 @@ with tab5:
 
         data=html_report,
 
-        file_name="BI_analysis_report.html",
+        file_name="FirstInsights_report.html",
 
         mime="text/html"
     )
