@@ -8,7 +8,7 @@ It provides the **first layer of understanding** before deeper exploration, dash
 
 Simply upload a CSV file and FirstInsight automatically profiles the dataset, evaluates data quality, generates descriptive statistics, creates visualizations, discovers business insights, performs outcome analysis (when applicable), and exports a structured report.
 
-> **Version 1 (MVP)** focuses on automated analytics using a modular, rule-based intelligence engine. AI-powered capabilities such as natural language interaction and AI-generated recommendations are planned for future releases.
+> FirstInsight uses a modular, rule-based intelligence engine to automate the first stage of data analysis. Future enhancements will introduce natural language interaction and AI-assisted recommendations.
 
 ---
 
