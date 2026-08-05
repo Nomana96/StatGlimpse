@@ -297,7 +297,7 @@ FirstInsight/
 Clone the repository:
 
 ```bash
-git clone https://github.com/yourusername/FirstInsight.git
+git clone https://github.com/Nomana96/FirstInsight.git
 ```
 
 Install dependencies:
