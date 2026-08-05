@@ -1,4 +1,4 @@
-# FirstInsight – AI Business Intelligence Platform (Version 1)
+# FirstInsight – AI Business Intelligence Platform 
 
 **Automated business intelligence and first-pass analysis for structured CSV datasets.**
 
