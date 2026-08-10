@@ -1,125 +1,120 @@
-# FirstInsight
+StatGlimpse
 
-**Automated business intelligence and first-pass analysis for structured CSV datasets.**
+Your first glimpse into any dataset.
 
-FirstInsight helps users understand a new dataset within minutes by automatically generating an initial business and statistical analysis.
+StatGlimpse is an automated data understanding and first-pass analysis platform for structured CSV datasets.
 
-It provides the **first layer of understanding** before deeper exploration, dashboard development, machine learning, or advanced analytics.
+It helps users understand a new dataset within minutes by automatically generating an initial view of its structure, data quality, statistics, visualizations, business metrics, and insights.
 
-Simply upload a CSV file and FirstInsight automatically profiles the dataset, evaluates data quality, generates descriptive statistics, creates visualizations, discovers business insights, performs outcome analysis (when applicable), and exports a structured report.
+StatGlimpse provides the first layer of understanding before deeper exploration, dashboard development, machine learning, or advanced analytics.
 
-> FirstInsight uses a modular, rule-based intelligence engine to automate the first stage of data analysis. Future enhancements will introduce natural language interaction and AI-assisted recommendations.
+Simply upload a CSV file and StatGlimpse automatically profiles the dataset, evaluates data quality, generates descriptive statistics, creates visualizations, discovers business insights, performs outcome analysis when applicable, and exports a structured report.
 
----
+StatGlimpse uses a modular, rule-based analysis engine to automate the first stage of data understanding. Future enhancements will introduce natural language interaction and AI-assisted recommendations.
 
-# Overview
+Overview
 
 Understanding an unfamiliar dataset often requires significant manual effort before meaningful analysis can begin.
 
-FirstInsight automates this initial exploration process by:
+StatGlimpse automates this initial exploration process by:
 
-- Understanding dataset structure
-- Detecting data quality issues
-- Summarizing statistical properties
-- Identifying business patterns
-- Highlighting possible outcome relationships
-- Suggesting recommended next analysis steps
+Understanding dataset structure
+Detecting data quality issues
+Summarizing statistical properties
+Identifying potentially meaningful business patterns
+Highlighting possible outcome relationships
+Generating initial recommendations for deeper analysis
 
 The platform is built with a modular architecture where each analysis component can evolve independently as new capabilities are added.
 
----
+Why StatGlimpse?
 
-# Why "FirstInsight"?
+The purpose of StatGlimpse is not to replace detailed data analysis, business intelligence platforms, or specialized data science workflows.
 
-The purpose of FirstInsight is not to replace detailed data analysis.
+Instead, it focuses on the first look at data.
 
-Instead, it generates the **first insights** that help users quickly understand an unfamiliar dataset and identify where deeper investigation should begin.
+When users receive an unfamiliar dataset, the first questions are often:
 
----
+What is this dataset about?
+What variables does it contain?
+Is the data reliable?
+What does the data generally look like?
+Are there obvious patterns or relationships?
+What should I investigate next?
 
-# Features
+StatGlimpse aims to answer these questions automatically and provide a clear starting point for deeper analysis.
 
-## Automated Dataset Profiling
+From raw data to a first understanding — before the deeper analysis begins.
 
-- Automatic dataset overview
-- Row and column analysis
-- Semantic column classification
-- Numeric, categorical, binary, text, and date detection
-- Dataset structure summary
+Features
+Automated Dataset Profiling
+Automatic dataset overview
+Row and column analysis
+Semantic column classification
+Numeric, categorical, binary, text, and date detection
+Dataset structure summary
+Data Quality Assessment
+Missing value analysis
+Duplicate detection
+Missingness severity detection
+Data quality scoring
+Validation checks
+Quality summary generation
+Statistical Analysis
+Descriptive statistics
+Numeric summaries
+Category summaries
+Distribution analysis
+Metric variability detection
+Business Metrics & Analysis
 
----
+When relevant business fields are detected, StatGlimpse can generate:
 
-## Data Quality Assessment
+Automatic business metrics
+Category comparisons
+Metric-by-category analysis
+Business performance summaries
+Business insight discovery
 
-- Missing value analysis
-- Duplicate detection
-- Missingness severity detection
-- Data quality scoring
-- Validation checks
-- Quality summary generation
+The analysis adapts to the available columns rather than relying on one fixed dataset schema.
 
----
+Outcome Analysis
 
-## Statistical Analysis
+When a possible outcome variable such as Churn, Attrition, Default, Survival, or Risk is detected, StatGlimpse can analyze:
 
-- Descriptive statistics
-- Numeric summaries
-- Category summaries
-- Distribution analysis
-- Metric variability detection
+Outcome relationships
+Group-level differences
+Numeric metric differences
+Possible contributing factors
 
----
+The system includes rule-based safeguards designed to reduce obvious target leakage during outcome analysis.
 
-## Business Intelligence Engine
+Outcome analysis is intended as an initial exploratory analysis, not as proof of causation or a predictive model.
 
-- Automatic business metric generation
-- Category comparisons
-- Metric-by-category analysis
-- Executive summary generation
-- Business insight discovery
+Interactive Visualizations
 
----
+Automatically generated visualizations can include:
 
-## Outcome Analysis
+Numeric distributions
+Category comparisons
+Correlation heatmaps
+Time-based analysis when applicable
+Other dataset-dependent visualizations
 
-When a possible outcome variable (such as Churn, Attrition, Default, Survival, or Risk) is detected, FirstInsight analyzes:
+The visualization engine selects charts based on the structure and characteristics of the uploaded data.
 
-- Outcome relationships
-- Group-level differences
-- Numeric metric differences
-- Possible contributing factors
+Report Export
 
-The system includes rule-based safeguards to reduce obvious target leakage during outcome analysis.
+Generated reports can include:
 
----
-
-## Interactive Visualizations
-
-Automatically generated visualizations include:
-
-- Numeric distributions
-- Category comparisons
-- Correlation heatmaps
-- Time-based analysis (when applicable)
-
----
-
-## Report Export
-
-Generated reports include:
-
-- Dataset overview
-- Data quality summary
-- Statistical analysis
-- Business insights
-- Outcome analysis
-- Recommendations
-
----
-
-# Analysis Pipeline
-
-```text
+Dataset overview
+Data quality summary
+Statistical analysis
+Business metrics
+Business insights
+Outcome analysis
+Recommendations
+Analysis Pipeline
 Upload CSV
       │
       ▼
@@ -138,7 +133,7 @@ Data Quality Assessment
 Statistical Analysis
       │
       ▼
-Business Metrics Engine
+Business Metrics
       │
       ▼
 Insight Generation
@@ -151,59 +146,49 @@ Recommendations
       │
       ▼
 Report Export
-```
+Dataset Compatibility
 
----
+StatGlimpse is designed to provide useful first-pass insights for structured tabular datasets.
 
-# Dataset Compatibility
+The platform automatically adapts to many different CSV structures. However, the quality and relevance of automated insights naturally depend on:
 
-FirstInsight is designed to provide useful first-pass insights for structured tabular datasets.
-
-While it automatically adapts to many different CSV formats, insight quality naturally depends on:
-
-- Dataset structure
-- Data quality
-- Column semantics
-- Business context
+Dataset structure
+Data quality
+Column semantics
+Business context
+Available information
 
 The current version has been tested on datasets including:
 
-- Customer churn datasets
-- Retail/business transaction datasets
-- Supply chain datasets
+Customer churn datasets
+Retail and business transaction datasets
+Supply chain datasets
 
-For example, testing with the **DataCo Supply Chain Dataset** (180,519 rows and 46 columns) helped validate:
+For example, testing with the DataCo Supply Chain Dataset (180,519 rows and 46 columns) helped validate:
 
-- Large dataset processing
-- Missing value detection
-- Outcome analysis
-- Visualization generation
-- Recommendation generation
+Large dataset processing
+Missing value detection
+Outcome analysis
+Visualization generation
+Recommendation generation
 
-The dataset also helped identify areas for improvement, including:
+Testing also helped identify areas requiring further improvement, including:
 
-- More robust missing value scoring
-- Target leakage prevention
-- More reliable automated interpretation
+More robust missing-value scoring
+Stronger target-leakage prevention
+More reliable automated interpretation
+Improved adaptability across different business domains
 
 Expanding support across a wider variety of datasets and improving domain adaptability are ongoing areas of development.
 
----
-
-# Technologies Used
-
-- Python
-- Pandas
-- NumPy
-- Matplotlib
-- Streamlit
-
----
-
-# Project Structure
-
-```text
-FirstInsight/
+Technologies Used
+Python
+Pandas
+NumPy
+Matplotlib
+Streamlit
+Project Structure
+StatGlimpse/
 │
 ├── app/
 │   ├── business_metrics.py
@@ -230,42 +215,35 @@ FirstInsight/
 ├── requirements.txt
 ├── README.md
 └── .gitignore
-```
+Project Status
 
----
+🚧 Under Active Development
 
-# Project Status
+Current Version: v1.0 (MVP)
 
-🚧 **Under Active Development**
+Implemented
+Automated dataset profiling
+Data quality assessment
+Statistical analysis engine
+Business metrics engine
+Automatic insight generation
+Outcome analysis
+Target leakage safeguards
+Interactive Streamlit dashboard
+Report export
+Planned Features
+AI-powered business recommendations
+Natural language chat with datasets
+LLM-generated executive summaries
+Interactive AI assistant
+Advanced visual analytics
+Industry-specific insight generation
+Predictive analytics modules
+Forecasting and anomaly detection
+PDF report generation
+Cloud deployment
+Privacy-focused/local data processing options
 
-**Current Version:** v1.0 (MVP)
-
-## Implemented
-
-- Automated dataset profiling
-- Data quality assessment
-- Statistical analysis engine
-- Business metrics engine
-- Automatic insight generation
-- Outcome analysis
-- Target leakage safeguards
-- Interactive Streamlit dashboard
-- Report export
-
-## Planned Features
-
-- AI-powered business recommendations
-- Natural language chat with datasets
-- LLM-generated executive summaries
-- Interactive AI assistant
-- Advanced visual analytics
-- Industry-specific insight generation
-- Predictive analytics modules
-- Forecasting and anomaly detection
-- PDF report generation
-- Cloud deployment
-
----
 
 # Screenshots
 ![alt text](Screenshot_5-8-2026_145556_localhost.jpeg)
@@ -297,7 +275,7 @@ FirstInsight/
 Clone the repository:
 
 ```bash
-git clone https://github.com/Nomana96/FirstInsight.git
+git clone https://github.com/Nomana96/StatGlimpse.git
 ```
 
 Install dependencies:
