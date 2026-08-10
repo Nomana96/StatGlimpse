@@ -32,7 +32,7 @@ from export_utils import build_html_report
 # ---------------------------------------------------
 
 st.set_page_config(
-    page_title="FirstInsight",
+    page_title="StatGlimpse",
     page_icon="📊",
     layout="wide"
 )
@@ -74,11 +74,12 @@ def statistics_to_dataframe(statistics):
 
 with st.sidebar:
 
-    st.markdown("## 📊 FirstInsight")
+    st.markdown("## 📊 StatGlimpse")
 
     st.write(
-        "Explore your CSV datasets with automated "
-        "data quality checks, statistics, visualizations, and insights."
+        "Get a quick first look at your CSV datasets with "
+        "automated data quality checks, statistics, "
+        "visualizations, and insights."
 )
 
     uploaded_file = st.file_uploader(
@@ -94,20 +95,21 @@ with st.sidebar:
 
 if uploaded_file is None:
 
-    st.title("FirstInsight")
+    st.title("StatGlimpse")
 
     st.caption(
-        "Automated data exploration and insight generation from CSV datasets"
+        "Your first glimpse into any dataset."
     )
 
     st.write(
         """
-        Upload your CSV dataset to discover your first insights automatically:
+        Upload a CSV dataset to quickly understand what's inside:
 
         - Data quality assessment
         - Statistical summaries
         - Automated visualizations
         - Key data insights
+        - Business metrics
         - Exportable reports
         """
     )
@@ -214,7 +216,7 @@ missing_values = sum(
 # ---------------------------------------------------
 
 st.title(
-    "FirstInsight"
+    "StatGlimpse"
 )
 
 
@@ -760,7 +762,7 @@ with tab5:
 
         data=html_report,
 
-        file_name="FirstInsights_report.html",
+        file_name="StatGlimpse_report.html",
 
         mime="text/html"
     )
