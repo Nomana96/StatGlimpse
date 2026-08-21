@@ -1,27 +1,35 @@
 """
 business_metrics.py
 --------------------
-Business intelligence layer, sitting between statistics_engine.py and
-insights_engine.py:
+Business intelligence layer for StatGlimpse.
 
-    Cleaning -> Validation -> Quality -> Data Profiler -> Statistics Engine
-        -> Business Metrics -> Insights Engine -> Visualization Engine
+Pipeline:
 
-Where statistics_engine answers "what are the numeric properties of this
-column", business_metrics answers business-shaped questions: totals and
-averages per metric, category breakdowns, and metric-by-category
-crosstabs (e.g. "average salary by department", "top 10 departments by
-total payroll"). insights_engine then turns these numbers into English.
+    Cleaning -> Validation -> Quality -> Data Profiler
+        -> Statistics Engine -> Business Metrics
+        -> Insights Engine -> Visualization Engine
+
+This module calculates business-oriented metrics from the semantic
+roles identified by data_profiler.py.
+
+Responsibilities:
+    - Numeric metric summaries
+    - Category and binary summaries
+    - Category x numeric metric comparisons
+    - Group sizes and relative differences
+    - Top categories by frequency
+    - Top categories by total metric value
 
 This module is purely computational:
-    - No English/narrative text is generated.
-    - No charts are generated.
-    - No Streamlit code.
-    - No print statements.
+    - No English/narrative text generation
+    - No charts
+    - No Streamlit code
+    - No dataset-specific rules
+    - No hard-coded dataset names
 
-Column roles come from data_profiler.profile_dataset(); only columns
-classified as Numeric Metric, Category, or Binary Flag are used.
-Identifier, Free Text, and Date columns are ignored entirely.
+Column roles come from data_profiler.profile_dataset().
+
+Identifier, Free Text, and Date columns are ignored.
 """
 
 from __future__ import annotations
@@ -33,266 +41,786 @@ import pandas as pd
 from data_profiler import ProfileType, profile_dataset
 
 
-# ---------------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Thresholds
-# ---------------------------------------------------------------------------
-TOP_CATEGORIES_LIMIT: int = 10          # top-N categories by frequency (category summary)
-TOP_BY_TOTAL_LIMIT: int = 10            # top-N categories by total metric value (crosstab)
+# -------------------------------------------------------------------
 
-# Category/Binary columns with more distinct values than this are excluded
-# from the Category x Numeric Metric breakdown. Standalone category stats
-# (unique_values, most_common, top_categories) are still computed for them.
-# This keeps output size bounded for high-cardinality categorical columns
-# without needing any dataset-specific configuration.
+TOP_CATEGORIES_LIMIT: int = 10
+
+TOP_BY_TOTAL_LIMIT: int = 10
+
+# High-cardinality dimensions are still summarized, but are excluded
+# from the full metric breakdown to prevent enormous outputs.
 MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN: int = 50
 
 
-# ---------------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Small helpers
-# ---------------------------------------------------------------------------
-def _to_native(value: Any) -> Any:
-    """Converts a numpy/pandas scalar to a native Python type so results
-    are directly usable (and JSON-serializable) downstream."""
+# -------------------------------------------------------------------
+
+def _to_native(
+    value: Any
+) -> Any:
+    """
+    Convert pandas/numpy values into native Python values where possible.
+    """
+
     if hasattr(value, "item"):
+
         try:
             return value.item()
+
         except (ValueError, AttributeError):
             pass
-    if isinstance(value, pd.Timestamp):
+
+    if isinstance(
+        value,
+        pd.Timestamp
+    ):
+
         return value.isoformat()
+
     return value
 
 
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value), digits)
+def _round(
+    value: Any,
+    digits: int = 2
+) -> Optional[float]:
+    """
+    Safely round a numeric value.
+    """
+
+    if value is None:
+        return None
+
+    try:
+
+        if pd.isna(value):
+            return None
+
+        return round(
+            float(value),
+            digits
+        )
+
+    except (
+        TypeError,
+        ValueError
+    ):
+
+        return None
 
 
-def _columns_of_type(profile: Dict[str, Any], profile_type: str) -> List[str]:
-    """Extracts column names from a profile_dataset() report matching a
-    given ProfileType (e.g. ProfileType.NUMERIC_METRIC)."""
+def _columns_of_type(
+    profile: Dict[str, Any],
+    profile_type: str
+) -> List[str]:
+    """
+    Extract column names matching a profiler role.
+    """
+
     return [
-        col["column"]
-        for col in profile.get("columns", [])
-        if col.get("profile_type") == profile_type
+        column["column"]
+        for column in profile.get(
+            "columns",
+            []
+        )
+        if column.get(
+            "profile_type"
+        ) == profile_type
     ]
 
 
-# ---------------------------------------------------------------------------
-# Numeric Metric summaries
-# ---------------------------------------------------------------------------
-def _numeric_metric_summary(series: pd.Series) -> Dict[str, Optional[float]]:
-    """Computes total/average/median/min/max/std_dev for one numeric column.
+# -------------------------------------------------------------------
+# Numeric metric summaries
+# -------------------------------------------------------------------
 
-    Returns all-None values (rather than raising) if the column has no
-    non-null data, so a single sparse/empty column can't break the whole
-    pipeline for an arbitrary uploaded CSV.
+def _numeric_metric_summary(
+    series: pd.Series
+) -> Dict[str, Optional[float]]:
     """
-    non_null = series.dropna()
+    Calculate descriptive and business-oriented statistics
+    for one numeric metric.
+    """
+
+    numeric_series = pd.to_numeric(
+        series,
+        errors="coerce"
+    )
+
+    non_null = numeric_series.dropna()
+
     if non_null.empty:
+
         return {
-            "total": None, "average": None, "median": None,
-            "minimum": None, "maximum": None, "std_dev": None,
+            "total": None,
+            "average": None,
+            "median": None,
+            "minimum": None,
+            "maximum": None,
+            "std_dev": None,
+            "count": 0,
         }
 
     return {
-        "total": _round(non_null.sum()),
-        "average": _round(non_null.mean()),
-        "median": _round(non_null.median()),
-        "minimum": _round(non_null.min()),
-        "maximum": _round(non_null.max()),
-        "std_dev": _round(non_null.std(ddof=1)) if len(non_null) > 1 else 0.0,
+
+        "total": _round(
+            non_null.sum()
+        ),
+
+        "average": _round(
+            non_null.mean()
+        ),
+
+        "median": _round(
+            non_null.median()
+        ),
+
+        "minimum": _round(
+            non_null.min()
+        ),
+
+        "maximum": _round(
+            non_null.max()
+        ),
+
+        "std_dev": (
+            _round(
+                non_null.std(
+                    ddof=1
+                )
+            )
+            if len(non_null) > 1
+            else 0.0
+        ),
+
+        "count": int(
+            non_null.count()
+        ),
+
     }
 
 
-def _build_numeric_metrics(df: pd.DataFrame, numeric_cols: List[str]) -> Dict[str, Dict[str, Optional[float]]]:
-    return {col: _numeric_metric_summary(df[col]) for col in numeric_cols}
+def _build_numeric_metrics(
+    df: pd.DataFrame,
+    numeric_cols: List[str]
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Build summaries for all numeric metrics.
+    """
+
+    results = {}
+
+    for column in numeric_cols:
+
+        if column not in df.columns:
+            continue
+
+        results[column] = (
+            _numeric_metric_summary(
+                df[column]
+            )
+        )
+
+    return results
 
 
-# ---------------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Category / Binary Flag summaries
-# ---------------------------------------------------------------------------
-def _category_summary(series: pd.Series, top_n: int = TOP_CATEGORIES_LIMIT) -> Dict[str, Any]:
-    """Computes unique-value count, most common value, and a top-N
-    frequency list for one Category or Binary Flag column."""
-    non_null = series.dropna()
-    if non_null.empty:
-        return {"unique_values": 0, "most_common": None, "top_categories": []}
+# -------------------------------------------------------------------
 
-    value_counts = non_null.value_counts()
+def _category_summary(
+    series: pd.Series,
+    top_n: int = TOP_CATEGORIES_LIMIT
+) -> Dict[str, Any]:
+    """
+    Calculate distribution information for a category.
+    """
+
+    non_null = series.dropna()
+
+    if non_null.empty:
+
+        return {
+            "unique_values": 0,
+            "most_common": None,
+            "top_categories": [],
+            "count": 0,
+        }
+
+    value_counts = (
+        non_null
+        .value_counts()
+    )
+
+    total_count = len(
+        non_null
+    )
+
+    top_categories = []
+
+    for value, count in value_counts.head(
+        top_n
+    ).items():
+
+        count = int(
+            count
+        )
+
+        top_categories.append(
+            {
+                "value": _to_native(
+                    value
+                ),
+                "count": count,
+                "percentage": _round(
+                    (count / total_count) * 100
+                ),
+            }
+        )
+
+    most_common_value = (
+        value_counts.index[0]
+    )
+
+    most_common_count = int(
+        value_counts.iloc[0]
+    )
 
     return {
-        "unique_values": int(non_null.nunique()),
+
+        "unique_values": int(
+            non_null.nunique()
+        ),
+
+        "count": int(
+            total_count
+        ),
+
         "most_common": {
-            "value": _to_native(value_counts.index[0]),
-            "count": int(value_counts.iloc[0]),
+
+            "value": _to_native(
+                most_common_value
+            ),
+
+            "count": most_common_count,
+
+            "percentage": _round(
+                (
+                    most_common_count
+                    / total_count
+                ) * 100
+            ),
+
         },
-        "top_categories": [
-            {"value": _to_native(value), "count": int(count)}
-            for value, count in value_counts.head(top_n).items()
-        ],
+
+        "top_categories":
+            top_categories,
+
     }
 
 
-def _build_category_summaries(df: pd.DataFrame, cols: List[str]) -> Dict[str, Dict[str, Any]]:
-    return {col: _category_summary(df[col]) for col in cols}
-
-
-# ---------------------------------------------------------------------------
-# Category x Numeric Metric crosstabs
-# ---------------------------------------------------------------------------
-def _category_metric_crosstab(
-    df: pd.DataFrame, dimension_col: str, metric_col: str, top_n_total: int = TOP_BY_TOTAL_LIMIT
-) -> Optional[Dict[str, Any]]:
-    """Computes average/total of `metric_col` grouped by `dimension_col`,
-    plus the highest/lowest category by average and the top-N categories
-    by total. Returns None if there's no overlapping non-null data.
+def _build_category_summaries(
+    df: pd.DataFrame,
+    columns: List[str]
+) -> Dict[str, Dict[str, Any]]:
     """
-    subset = df[[dimension_col, metric_col]].dropna()
+    Build summaries for category columns.
+    """
+
+    results = {}
+
+    for column in columns:
+
+        if column not in df.columns:
+            continue
+
+        results[column] = (
+            _category_summary(
+                df[column]
+            )
+        )
+
+    return results
+
+
+# -------------------------------------------------------------------
+# Category x Numeric Metric comparison
+# -------------------------------------------------------------------
+
+def _category_metric_crosstab(
+    df: pd.DataFrame,
+    dimension_col: str,
+    metric_col: str,
+    top_n_total: int = TOP_BY_TOTAL_LIMIT
+) -> Optional[Dict[str, Any]]:
+    """
+    Compare a numeric metric across categories.
+
+    Provides:
+        - average by category
+        - total by category
+        - group size
+        - group percentage
+        - highest category
+        - lowest category
+        - absolute difference
+        - relative difference
+        - top categories by total
+
+    This information allows downstream insight logic to determine
+    whether a comparison is strong enough to report.
+    """
+
+    if (
+        dimension_col not in df.columns
+        or metric_col not in df.columns
+    ):
+        return None
+
+    subset = df[
+        [
+            dimension_col,
+            metric_col
+        ]
+    ].copy()
+
+    # Convert metric safely.
+    subset[metric_col] = pd.to_numeric(
+        subset[metric_col],
+        errors="coerce"
+    )
+
+    subset = subset.dropna(
+        subset=[
+            dimension_col,
+            metric_col
+        ]
+    )
+
     if subset.empty:
         return None
 
-    grouped = subset.groupby(dimension_col)[metric_col]
-    average_by_category = grouped.mean().sort_values(ascending=False)
-    total_by_category = grouped.sum().sort_values(ascending=False)
+    grouped = (
+        subset
+        .groupby(
+            dimension_col
+        )[metric_col]
+    )
 
-    highest_idx = average_by_category.index[0]
-    lowest_idx = average_by_category.index[-1]
+    averages = (
+        grouped
+        .mean()
+        .sort_values(
+            ascending=False
+        )
+    )
+
+    totals = (
+        grouped
+        .sum()
+        .sort_values(
+            ascending=False
+        )
+    )
+
+    counts = (
+        grouped
+        .count()
+    )
+
+    total_rows = len(
+        subset
+    )
+
+    if averages.empty:
+        return None
+
+    highest_idx = (
+        averages.index[0]
+    )
+
+    lowest_idx = (
+        averages.index[-1]
+    )
+
+    highest_average = float(
+        averages.iloc[0]
+    )
+
+    lowest_average = float(
+        averages.iloc[-1]
+    )
+
+    absolute_difference = (
+        highest_average
+        - lowest_average
+    )
+
+    denominator = max(
+        abs(highest_average),
+        abs(lowest_average),
+        1e-9
+    )
+
+    relative_difference = (
+        abs(
+            absolute_difference
+        )
+        / denominator
+    ) * 100
+
+    # ---------------------------------------------------------------
+    # Average by category
+    # ---------------------------------------------------------------
+
+    average_by_category = []
+
+    for category, average in averages.items():
+
+        count = int(
+            counts.loc[
+                category
+            ]
+        )
+
+        average_by_category.append(
+            {
+
+                "category":
+                    _to_native(
+                        category
+                    ),
+
+                "average":
+                    _round(
+                        average
+                    ),
+
+                "count":
+                    count,
+
+                "percentage":
+                    _round(
+                        (
+                            count
+                            / total_rows
+                        ) * 100
+                    ),
+
+            }
+        )
+
+    # ---------------------------------------------------------------
+    # Total by category
+    # ---------------------------------------------------------------
+
+    total_by_category = []
+
+    for category, total in totals.items():
+
+        total_by_category.append(
+            {
+
+                "category":
+                    _to_native(
+                        category
+                    ),
+
+                "total":
+                    _round(
+                        total
+                    ),
+
+                "count":
+                    int(
+                        counts.loc[
+                            category
+                        ]
+                    ),
+
+            }
+        )
 
     return {
-        "average_by_category": [
-        {
-            "category": _to_native(cat),
-            "average": _round(val),
-            "count": int(grouped.get_group(cat).count())
-        }
-        for cat, val in average_by_category.items()
-    ],
 
-       "total_by_category": [
-        {
-            "category": _to_native(cat),
-            "total": _round(val)
-        }
-        for cat, val in total_by_category.items()
-    ],
+        "average_by_category":
+            average_by_category,
 
-      "highest_category": {
-        "category": _to_native(highest_idx),
-        "average": _round(average_by_category.iloc[0]),
-        "count": int(grouped.get_group(highest_idx).count())
-    },
+        "total_by_category":
+            total_by_category,
 
-      "lowest_category": {
-        "category": _to_native(lowest_idx),
-        "average": _round(average_by_category.iloc[-1]),
-        "count": int(grouped.get_group(lowest_idx).count())
-    },
-      "top_10_by_total": [
-            {"category": _to_native(cat), "total": _round(val)}
-            for cat, val in total_by_category.head(top_n_total).items()
+        "highest_category": {
+
+            "category":
+                _to_native(
+                    highest_idx
+                ),
+
+            "average":
+                _round(
+                    highest_average
+                ),
+
+            "count":
+                int(
+                    counts.loc[
+                        highest_idx
+                    ]
+                ),
+
+            "percentage":
+                _round(
+                    (
+                        counts.loc[
+                            highest_idx
+                        ]
+                        / total_rows
+                    ) * 100
+                ),
+
+        },
+
+        "lowest_category": {
+
+            "category":
+                _to_native(
+                    lowest_idx
+                ),
+
+            "average":
+                _round(
+                    lowest_average
+                ),
+
+            "count":
+                int(
+                    counts.loc[
+                        lowest_idx
+                    ]
+                ),
+
+            "percentage":
+                _round(
+                    (
+                        counts.loc[
+                            lowest_idx
+                        ]
+                        / total_rows
+                    ) * 100
+                ),
+
+        },
+
+        "absolute_difference":
+            _round(
+                absolute_difference
+            ),
+
+        "relative_difference_percent":
+            _round(
+                relative_difference
+            ),
+
+        "top_by_total": [
+
+            {
+                "category":
+                    _to_native(
+                        category
+                    ),
+
+                "total":
+                    _round(
+                        total
+                    ),
+
+                "count":
+                    int(
+                        counts.loc[
+                            category
+                        ]
+                    ),
+
+            }
+
+            for category, total
+            in totals.head(
+                top_n_total
+            ).items()
+
         ],
+
     }
 
 
-def _build_category_metric_breakdown(
-    df: pd.DataFrame, dimension_cols: List[str], metric_cols: List[str]
-) -> Dict[str, Dict[str, Any]]:
-    """Builds the full Category/Binary Flag x Numeric Metric breakdown.
+# -------------------------------------------------------------------
+# Build category x metric breakdown
+# -------------------------------------------------------------------
 
-    Dimension columns whose cardinality exceeds
-    MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN are skipped here (their
-    standalone summaries are still available in `categories`/
-    `binary_flags`) to keep output size bounded for arbitrary CSVs.
+def _build_category_metric_breakdown(
+    df: pd.DataFrame,
+    dimension_cols: List[str],
+    metric_cols: List[str]
+) -> Dict[str, Dict[str, Any]]:
     """
-    breakdown: Dict[str, Dict[str, Any]] = {}
+    Build category-to-metric comparisons.
+
+    High-cardinality dimensions are excluded from the full
+    cross-tab calculation to keep arbitrary datasets manageable.
+    """
+
+    breakdown = {}
 
     for dimension_col in dimension_cols:
-        unique_count = df[dimension_col].dropna().nunique()
-        if unique_count == 0 or unique_count > MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN:
+
+        if dimension_col not in df.columns:
+            continue
+
+        unique_count = (
+            df[
+                dimension_col
+            ]
+            .dropna()
+            .nunique()
+        )
+
+        if (
+            unique_count == 0
+            or unique_count
+            > MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN
+        ):
             continue
 
         metric_results = {}
+
         for metric_col in metric_cols:
-            result = _category_metric_crosstab(df, dimension_col, metric_col)
+
+            if metric_col not in df.columns:
+                continue
+
+            result = (
+                _category_metric_crosstab(
+                    df,
+                    dimension_col,
+                    metric_col
+                )
+            )
+
             if result is not None:
-                metric_results[metric_col] = result
+
+                metric_results[
+                    metric_col
+                ] = result
 
         if metric_results:
-            breakdown[dimension_col] = metric_results
+
+            breakdown[
+                dimension_col
+            ] = metric_results
 
     return breakdown
 
 
-# ---------------------------------------------------------------------------
+# -------------------------------------------------------------------
 # Public API
-# ---------------------------------------------------------------------------
+# -------------------------------------------------------------------
+
 def compute_business_metrics(
-    df: pd.DataFrame, profile: Optional[Dict[str, Any]] = None
+    df: pd.DataFrame,
+    profile: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
-    """Computes business-level metrics for an arbitrary uploaded CSV.
-
-    This is the main entry point, called after statistics_engine and
-    before insights_engine:
-
-        profile = profile_dataset(clean_df)
-        stats = statistics_engine.compute_statistics(clean_df, profile)
-        business_metrics = compute_business_metrics(clean_df, profile)
-        insights = insights_engine.generate_insights(business_metrics)
-
-    Args:
-        df: The cleaned/validated DataFrame.
-        profile: Output of data_profiler.profile_dataset(df). If omitted,
-            it's computed internally so this function can also be called
-            standalone.
-
-    Returns:
-        {
-            "numeric_metrics": {
-                "<column>": {"total", "average", "median",
-                             "minimum", "maximum", "std_dev"}, ...
-            },
-            "categories": {
-                "<column>": {"unique_values", "most_common",
-                             "top_categories"}, ...
-            },
-            "binary_flags": {
-                "<column>": {"unique_values", "most_common",
-                             "top_categories"}, ...
-            },
-            "category_metric_breakdown": {
-                "<category_or_flag_column>": {
-                    "<numeric_metric_column>": {
-                        "average_by_category": [...],
-                        "total_by_category": [...],
-                        "highest_category": {...},
-                        "lowest_category": {...},
-                        "top_10_by_total": [...],
-                    }, ...
-                }, ...
-            },
-        }
-
-    Identifier, Free Text, and Date columns (per the profiler) are not
-    used anywhere in this output.
     """
+    Compute business-level metrics for an arbitrary CSV dataset.
+
+    The semantic profiler determines which columns are appropriate
+    for each calculation.
+    """
+
     if profile is None:
-        profile = profile_dataset(df)
 
-    numeric_cols = _columns_of_type(profile, ProfileType.NUMERIC_METRIC)
-    category_cols = _columns_of_type(profile, ProfileType.CATEGORY)
-    binary_cols = _columns_of_type(profile, ProfileType.BINARY_FLAG)
+        profile = profile_dataset(
+            df
+        )
 
-    numeric_metrics = _build_numeric_metrics(df, numeric_cols)
-    categories = _build_category_summaries(df, category_cols)
-    binary_flags = _build_category_summaries(df, binary_cols)
+    numeric_cols = (
+        _columns_of_type(
+            profile,
+            ProfileType.NUMERIC_METRIC
+        )
+    )
 
-    category_metric_breakdown = _build_category_metric_breakdown(
-        df, dimension_cols=category_cols + binary_cols, metric_cols=numeric_cols
+    category_cols = (
+        _columns_of_type(
+            profile,
+            ProfileType.CATEGORY
+        )
+    )
+
+    binary_cols = (
+        _columns_of_type(
+            profile,
+            ProfileType.BINARY_FLAG
+        )
+    )
+
+    # ---------------------------------------------------------------
+    # Numeric metrics
+    # ---------------------------------------------------------------
+
+    numeric_metrics = (
+        _build_numeric_metrics(
+            df,
+            numeric_cols
+        )
+    )
+
+    # ---------------------------------------------------------------
+    # Category summaries
+    # ---------------------------------------------------------------
+
+    categories = (
+        _build_category_summaries(
+            df,
+            category_cols
+        )
+    )
+
+    binary_flags = (
+        _build_category_summaries(
+            df,
+            binary_cols
+        )
+    )
+
+    # ---------------------------------------------------------------
+    # Category x metric comparisons
+    # ---------------------------------------------------------------
+
+    category_metric_breakdown = (
+        _build_category_metric_breakdown(
+            df,
+            dimension_cols=(
+                category_cols
+                + binary_cols
+            ),
+            metric_cols=numeric_cols
+        )
     )
 
     return {
-        "numeric_metrics": numeric_metrics,
-        "categories": categories,
-        "binary_flags": binary_flags,
-        "category_metric_breakdown": category_metric_breakdown,
+
+        "numeric_metrics":
+            numeric_metrics,
+
+        "categories":
+            categories,
+
+        "binary_flags":
+            binary_flags,
+
+        "category_metric_breakdown":
+            category_metric_breakdown,
+
     }

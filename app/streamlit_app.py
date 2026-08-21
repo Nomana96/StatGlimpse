@@ -122,10 +122,14 @@ if uploaded_file is None:
 # Load dataset
 # ---------------------------------------------------
 
+import csv
+
 try:
 
     df = pd.read_csv(
         uploaded_file,
+        sep=None,
+        engine="python",
         encoding="utf-8"
     )
 
@@ -135,6 +139,8 @@ except UnicodeDecodeError:
 
     df = pd.read_csv(
         uploaded_file,
+        sep=None,
+        engine="python",
         encoding="latin-1"
     )
 
