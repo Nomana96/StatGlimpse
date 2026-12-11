@@ -1,6 +1,7 @@
 """
 business_metrics.py
---------------------
+-------------------
+
 Business intelligence layer for StatGlimpse.
 
 Pipeline:
@@ -9,9 +10,6 @@ Pipeline:
         -> Statistics Engine -> Business Metrics
         -> Insights Engine -> Visualization Engine
 
-This module calculates business-oriented metrics from the semantic
-roles identified by data_profiler.py.
-
 Responsibilities:
     - Numeric metric summaries
     - Category and binary summaries
@@ -19,17 +17,16 @@ Responsibilities:
     - Group sizes and relative differences
     - Top categories by frequency
     - Top categories by total metric value
+    - Business relevance metadata
 
-This module is purely computational:
-    - No English/narrative text generation
-    - No charts
-    - No Streamlit code
-    - No dataset-specific rules
+Design principles:
+    - Dataset-independent
+    - No domain-specific rules
     - No hard-coded dataset names
-
-Column roles come from data_profiler.profile_dataset().
-
-Identifier, Free Text, and Date columns are ignored.
+    - Uses semantic roles from data_profiler.py
+    - Separates calculability from business usefulness
+    - Avoids constant and low-variation metrics
+    - Avoids high-cardinality grouping noise
 """
 
 from __future__ import annotations
@@ -49,9 +46,20 @@ TOP_CATEGORIES_LIMIT: int = 10
 
 TOP_BY_TOTAL_LIMIT: int = 10
 
-# High-cardinality dimensions are still summarized, but are excluded
-# from the full metric breakdown to prevent enormous outputs.
+# Dimensions above this cardinality are not suitable for
+# automatic category x metric comparisons.
 MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN: int = 50
+
+# Extremely low-variation numeric metrics are not meaningful
+# for comparative business analysis.
+MIN_METRIC_VARIATION_RATIO: float = 0.01
+
+# Very small groups are excluded from comparison calculations.
+MIN_GROUP_SIZE: int = 10
+
+# A category dimension with only one value cannot support
+# a comparison.
+MIN_GROUPS_FOR_COMPARISON: int = 2
 
 
 # -------------------------------------------------------------------
@@ -132,13 +140,148 @@ def _columns_of_type(
     ]
 
 
+def _profile_column_lookup(
+    profile: Dict[str, Any]
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Build a lookup of profiler metadata by column name.
+    """
+
+    lookup = {}
+
+    for column in profile.get(
+        "columns",
+        []
+    ):
+
+        if not isinstance(
+            column,
+            dict
+        ):
+            continue
+
+        name = column.get(
+            "column"
+        )
+
+        if name is not None:
+
+            lookup[
+                name
+            ] = column
+
+    return lookup
+
+
+def _numeric_variation_ratio(
+    series: pd.Series
+) -> float:
+    """
+    Calculate a scale-independent variation ratio.
+
+    Uses:
+
+        standard deviation / absolute mean
+
+    This helps identify numeric fields that contain effectively
+    no useful variation.
+    """
+
+    numeric_series = pd.to_numeric(
+        series,
+        errors="coerce"
+    ).dropna()
+
+    if len(numeric_series) <= 1:
+        return 0.0
+
+    mean_value = float(
+        numeric_series.mean()
+    )
+
+    std_value = float(
+        numeric_series.std(
+            ddof=1
+        )
+    )
+
+    if mean_value == 0:
+
+        if std_value == 0:
+            return 0.0
+
+        # A non-zero standard deviation with a zero mean is
+        # genuinely variable.
+        return 1.0
+
+    return abs(
+        std_value
+    ) / abs(
+        mean_value
+    )
+
+
+def _is_meaningful_numeric_metric(
+    series: pd.Series
+) -> bool:
+    """
+    Determine whether a numeric column has enough variation
+    to be useful for business analysis.
+
+    Constant and effectively constant metrics are excluded.
+    """
+
+    numeric_series = pd.to_numeric(
+        series,
+        errors="coerce"
+    ).dropna()
+
+    if numeric_series.empty:
+        return False
+
+    if numeric_series.nunique() <= 1:
+        return False
+
+    variation_ratio = _numeric_variation_ratio(
+        numeric_series
+    )
+
+    if (
+        variation_ratio
+        < MIN_METRIC_VARIATION_RATIO
+    ):
+        return False
+
+    return True
+
+
+def _dimension_cardinality(
+    series: pd.Series
+) -> int:
+    """
+    Return the number of unique non-null category values.
+    """
+
+    try:
+
+        return int(
+            series
+            .dropna()
+            .nunique()
+        )
+
+    except Exception:
+
+        return 0
+
+
 # -------------------------------------------------------------------
 # Numeric metric summaries
 # -------------------------------------------------------------------
 
 def _numeric_metric_summary(
     series: pd.Series
-) -> Dict[str, Optional[float]]:
+) -> Dict[str, Any]:
     """
     Calculate descriptive and business-oriented statistics
     for one numeric metric.
@@ -161,7 +304,25 @@ def _numeric_metric_summary(
             "maximum": None,
             "std_dev": None,
             "count": 0,
+            "unique_values": 0,
+            "variation_ratio": 0.0,
+            "is_constant": True,
+            "is_meaningful_metric": False,
         }
+
+    variation_ratio = _numeric_variation_ratio(
+        non_null
+    )
+
+    is_constant = (
+        non_null.nunique() <= 1
+    )
+
+    is_meaningful = (
+        not is_constant
+        and variation_ratio
+        >= MIN_METRIC_VARIATION_RATIO
+    )
 
     return {
 
@@ -199,6 +360,20 @@ def _numeric_metric_summary(
             non_null.count()
         ),
 
+        "unique_values": int(
+            non_null.nunique()
+        ),
+
+        "variation_ratio": _round(
+            variation_ratio
+        ),
+
+        "is_constant":
+            is_constant,
+
+        "is_meaningful_metric":
+            is_meaningful,
+
     }
 
 
@@ -207,7 +382,11 @@ def _build_numeric_metrics(
     numeric_cols: List[str]
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Build summaries for all numeric metrics.
+    Build summaries for all profiler-approved numeric metrics.
+
+    Constant and effectively constant metrics remain represented in
+    the output for transparency, but downstream business analysis
+    can recognize that they are not meaningful metrics.
     """
 
     results = {}
@@ -358,19 +537,9 @@ def _category_metric_crosstab(
     """
     Compare a numeric metric across categories.
 
-    Provides:
-        - average by category
-        - total by category
-        - group size
-        - group percentage
-        - highest category
-        - lowest category
-        - absolute difference
-        - relative difference
-        - top categories by total
-
-    This information allows downstream insight logic to determine
-    whether a comparison is strong enough to report.
+    The output is computational only. It contains enough information
+    for the insights layer to decide whether the comparison is
+    meaningful.
     """
 
     if (
@@ -386,7 +555,6 @@ def _category_metric_crosstab(
         ]
     ].copy()
 
-    # Convert metric safely.
     subset[metric_col] = pd.to_numeric(
         subset[metric_col],
         errors="coerce"
@@ -398,6 +566,49 @@ def _category_metric_crosstab(
             metric_col
         ]
     )
+
+    if subset.empty:
+        return None
+
+    # ---------------------------------------------------------------
+    # Do not compare metrics with no meaningful variation.
+    # ---------------------------------------------------------------
+
+    if not _is_meaningful_numeric_metric(
+        subset[metric_col]
+    ):
+        return None
+
+    # ---------------------------------------------------------------
+    # Remove placeholder category values.
+    # ---------------------------------------------------------------
+
+    ignored_values = {
+        "",
+        "-",
+        "unknown",
+        "n/a",
+        "na",
+        "none",
+        "nan",
+        "null",
+        "missing",
+        "not available",
+        "not applicable",
+    }
+
+    normalized_dimension = (
+        subset[dimension_col]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+    )
+
+    subset = subset[
+        ~normalized_dimension.isin(
+            ignored_values
+        )
+    ]
 
     if subset.empty:
         return None
@@ -437,6 +648,42 @@ def _category_metric_crosstab(
     if averages.empty:
         return None
 
+    # ---------------------------------------------------------------
+    # Keep groups large enough for a stable comparison.
+    # ---------------------------------------------------------------
+
+    valid_categories = [
+        category
+        for category in averages.index
+        if int(
+            counts.loc[
+                category
+            ]
+        ) >= MIN_GROUP_SIZE
+    ]
+
+    if len(valid_categories) < MIN_GROUPS_FOR_COMPARISON:
+        return None
+
+    averages = averages.loc[
+        valid_categories
+    ]
+
+    totals = totals.loc[
+        valid_categories
+    ]
+
+    counts = counts.loc[
+        valid_categories
+    ]
+
+    if len(averages) < MIN_GROUPS_FOR_COMPARISON:
+        return None
+
+    # ---------------------------------------------------------------
+    # Highest / lowest groups.
+    # ---------------------------------------------------------------
+
     highest_idx = (
         averages.index[0]
     )
@@ -472,7 +719,15 @@ def _category_metric_crosstab(
     ) * 100
 
     # ---------------------------------------------------------------
-    # Average by category
+    # Overall metric average.
+    # ---------------------------------------------------------------
+
+    overall_metric_average = float(
+        subset[metric_col].mean()
+    )
+
+    # ---------------------------------------------------------------
+    # Average by category.
     # ---------------------------------------------------------------
 
     average_by_category = []
@@ -513,7 +768,7 @@ def _category_metric_crosstab(
         )
 
     # ---------------------------------------------------------------
-    # Total by category
+    # Total by category.
     # ---------------------------------------------------------------
 
     total_by_category = []
@@ -542,6 +797,29 @@ def _category_metric_crosstab(
 
             }
         )
+
+    # ---------------------------------------------------------------
+    # Group balance.
+    #
+    # This is useful downstream because a difference caused by a
+    # tiny group should receive less priority.
+    # ---------------------------------------------------------------
+
+    smallest_group = int(
+        counts.min()
+    )
+
+    largest_group = int(
+        counts.max()
+    )
+
+    group_balance_ratio = (
+        smallest_group
+        / max(
+            largest_group,
+            1
+        )
+    )
 
     return {
 
@@ -623,6 +901,27 @@ def _category_metric_crosstab(
                 relative_difference
             ),
 
+        "overall_metric_average":
+            _round(
+                overall_metric_average
+            ),
+
+        "group_count":
+            int(
+                len(averages)
+            ),
+
+        "smallest_group_size":
+            smallest_group,
+
+        "largest_group_size":
+            largest_group,
+
+        "group_balance_ratio":
+            _round(
+                group_balance_ratio
+            ),
+
         "top_by_total": [
 
             {
@@ -662,43 +961,120 @@ def _category_metric_crosstab(
 def _build_category_metric_breakdown(
     df: pd.DataFrame,
     dimension_cols: List[str],
-    metric_cols: List[str]
+    metric_cols: List[str],
+    profile: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Dict[str, Any]]:
     """
     Build category-to-metric comparisons.
 
-    High-cardinality dimensions are excluded from the full
-    cross-tab calculation to keep arbitrary datasets manageable.
+    Only meaningful profiler-approved dimensions are considered.
+
+    High-cardinality dimensions are excluded.
+
+    Constant and effectively constant metrics are excluded.
     """
 
     breakdown = {}
+
+    profile_lookup = (
+        _profile_column_lookup(
+            profile
+        )
+        if isinstance(
+            profile,
+            dict
+        )
+        else {}
+    )
+
+    # ---------------------------------------------------------------
+    # Identify meaningful metrics first.
+    # ---------------------------------------------------------------
+
+    meaningful_metrics = []
+
+    for metric_col in metric_cols:
+
+        if metric_col not in df.columns:
+            continue
+
+        if _is_meaningful_numeric_metric(
+            df[metric_col]
+        ):
+
+            meaningful_metrics.append(
+                metric_col
+            )
+
+    if not meaningful_metrics:
+        return breakdown
+
+    # ---------------------------------------------------------------
+    # Build dimension x metric comparisons.
+    # ---------------------------------------------------------------
 
     for dimension_col in dimension_cols:
 
         if dimension_col not in df.columns:
             continue
 
+        dimension_profile = (
+            profile_lookup.get(
+                dimension_col,
+                {}
+            )
+        )
+
+        # -----------------------------------------------------------
+        # Never use identifiers, free text, dates, or geographic
+        # coordinates as ordinary grouping dimensions.
+        # -----------------------------------------------------------
+
+        profile_type = (
+            dimension_profile.get(
+                "profile_type"
+            )
+        )
+
+        if profile_type in {
+            ProfileType.IDENTIFIER,
+            ProfileType.FREE_TEXT,
+            ProfileType.DATE,
+            ProfileType.GEO_LOCATION,
+        }:
+            continue
+
+        # -----------------------------------------------------------
+        # Respect profiler high-cardinality detection.
+        # -----------------------------------------------------------
+
+        if dimension_profile.get(
+            "high_cardinality",
+            False
+        ):
+            continue
+
         unique_count = (
-            df[
-                dimension_col
-            ]
-            .dropna()
-            .nunique()
+            _dimension_cardinality(
+                df[dimension_col]
+            )
         )
 
         if (
-            unique_count == 0
-            or unique_count
+            unique_count
+            < MIN_GROUPS_FOR_COMPARISON
+        ):
+            continue
+
+        if (
+            unique_count
             > MAX_DIMENSION_CARDINALITY_FOR_BREAKDOWN
         ):
             continue
 
         metric_results = {}
 
-        for metric_col in metric_cols:
-
-            if metric_col not in df.columns:
-                continue
+        for metric_col in meaningful_metrics:
 
             result = (
                 _category_metric_crosstab(
@@ -734,9 +1110,23 @@ def compute_business_metrics(
     """
     Compute business-level metrics for an arbitrary CSV dataset.
 
-    The semantic profiler determines which columns are appropriate
-    for each calculation.
+    Semantic roles are determined by data_profiler.py.
+
+    This layer calculates information; it does not generate
+    narrative business statements.
     """
+
+    if not isinstance(
+        df,
+        pd.DataFrame
+    ):
+
+        return {
+            "numeric_metrics": {},
+            "categories": {},
+            "binary_flags": {},
+            "category_metric_breakdown": {},
+        }
 
     if profile is None:
 
@@ -805,7 +1195,8 @@ def compute_business_metrics(
                 category_cols
                 + binary_cols
             ),
-            metric_cols=numeric_cols
+            metric_cols=numeric_cols,
+            profile=profile
         )
     )
 

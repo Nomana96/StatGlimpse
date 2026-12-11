@@ -12,6 +12,9 @@ def validate_data(df):
     - Total rows for missingness percentage calculations
     """
 
+    missing_mask = df.isnull()
+    missing_by_row = missing_mask.sum(axis=1)
+
     validation_report = {
 
         "rows": len(df),
@@ -19,10 +22,18 @@ def validate_data(df):
         "columns": len(df.columns),
 
         "missing_values": (
-            df.isnull()
+            missing_mask
             .sum()
             .to_dict()
         ),
+
+        "rows_with_missing_values": int(
+            missing_by_row.gt(0).sum()
+        ),
+
+        "max_missing_per_row": int(
+            missing_by_row.max()
+        ) if not missing_by_row.empty else 0,
 
         "duplicate_rows": (
             int(df.duplicated().sum())
